@@ -136,7 +136,7 @@ export type StatusOptions = z.infer<typeof StatusOptionsSchema>;
 // Log options
 export const LogOptionsSchema = BaseSVNOptionsSchema.extend({
   includeRaw: z.boolean().optional().describe('Include raw XML stdout in addition to structured entries; omitted by default'),
-  paths: z.union([z.string(), z.array(z.string())]).optional(),
+  paths: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).optional(),
   revisionRange: z
     .object({
       start: RevisionSchema,
@@ -144,7 +144,10 @@ export const LogOptionsSchema = BaseSVNOptionsSchema.extend({
     })
     .optional()
     .describe('Revision range to retrieve; both start and end are required'),
-  limit: z.number().int().positive().default(30).describe('Maximum log entries to retrieve; defaults to 30 to bound response size'),
+  limit: z.number().int().positive().max(1000).default(30).describe('Maximum entries per page (1-1000); defaults to 30'),
+  cursor: z.string().max(65536).optional().describe('Opaque continuation from svn_log; repeat authentication, not query options'),
+  maxBytes: z.number().int().min(4096).max(1048576).default(65536).describe('UTF-8 byte budget for the entire MCP result, including its envelope'),
+  pathLimit: z.number().int().positive().max(1000).default(100).describe('Maximum changed paths per verbose entry; remaining paths use svn_log_paths'),
   verbose: z.boolean().optional(),
   useMergeHistory: z.boolean().optional(),
   stopOnCopy: z.boolean().optional(),
@@ -153,6 +156,14 @@ export const LogOptionsSchema = BaseSVNOptionsSchema.extend({
 });
 
 export type LogOptions = z.infer<typeof LogOptionsSchema>;
+
+export const LogPathsOptionsSchema = BaseSVNOptionsSchema.extend({
+  cursor: z.string().max(65536).describe('Changed-path continuation returned by svn_log or svn_log_paths'),
+  limit: z.number().int().positive().max(1000).default(100),
+  maxBytes: z.number().int().min(4096).max(1048576).default(65536),
+}).strict();
+
+export type LogPathsOptions = z.infer<typeof LogPathsOptionsSchema>;
 
 // Diff options
 export const DiffOptionsSchema = BaseSVNOptionsSchema.extend({
@@ -543,6 +554,9 @@ export const SVNStatusEntrySchema = z.object({
   isSwitched: z.boolean().optional(),
   isLocked: z.boolean().optional(),
   isRepoLocked: z.boolean().optional(),
+  treeConflicted: z.boolean().optional(),
+  switched: z.boolean().optional(),
+  wcLocked: z.boolean().optional(),
 });
 
 export type SVNStatusEntry = z.infer<typeof SVNStatusEntrySchema>;

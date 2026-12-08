@@ -3,6 +3,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { getLogger } from "./utils/logger.js";
 import { SVNError } from "./errors/index.js";
 import { collectSensitiveValues, redactSensitiveData } from "./utils/redaction.js";
+import { formatToolResult } from "./utils/mcp-result.js";
 
 // Import all Zod schemas from types
 import {
@@ -15,6 +16,7 @@ import {
   CleanupOptionsSchema,
   StatusOptionsSchema,
   LogOptionsSchema,
+  LogPathsOptionsSchema,
   DiffOptionsSchema,
   BlameOptionsSchema,
   InfoOptionsSchema,
@@ -52,6 +54,7 @@ import { handleRevert } from "./tools/svn/svn-revert.js";
 import { handleCleanup } from "./tools/svn/svn-cleanup.js";
 import { handleStatus } from "./tools/svn/svn-status.js";
 import { handleLog } from "./tools/svn/svn-log.js";
+import { handleLogPaths } from "./tools/svn/svn-log-paths.js";
 import { handleDiff } from "./tools/svn/svn-diff.js";
 import { handleBlame } from "./tools/svn/svn-blame.js";
 import { handleInfo } from "./tools/svn/svn-info.js";
@@ -131,18 +134,7 @@ function wrapHandler(
 
     try {
       const result = await handler(args);
-      const text =
-        result !== undefined
-          ? JSON.stringify(result, null, 2)
-          : '{"success": true}';
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text,
-          },
-        ],
-      };
+      return formatToolResult(result);
     } catch (error) {
       logger.error(`Tool execution failed: ${name}`, redactSensitiveData(error, secrets));
 
@@ -269,10 +261,20 @@ export function createServer(): McpServer {
     "svn_log",
     {
       description:
-        "Show the log messages for a set of revision(s) and/or path(s)",
+        "Read a fixed numeric revision range in bounded pages; follow nextCursor until rangeExhausted and finish any pathsPage continuations with svn_log_paths",
       inputSchema: LogOptionsSchema.shape,
     },
     wrapHandler("svn_log", handleLog),
+  );
+
+  server.registerTool(
+    "svn_log_paths",
+    {
+      description: "Continue changed paths for one fixed log revision without repeating its message; preserve all path fields",
+      inputSchema: LogPathsOptionsSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false },
+    },
+    wrapHandler("svn_log_paths", handleLogPaths),
   );
 
   server.registerTool(

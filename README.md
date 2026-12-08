@@ -4,7 +4,7 @@
 
 ## 功能特性
 
-- **67+ 个工具**：30个命令行 SVN 工具 + 37个 TortoiseSVN GUI 工具
+- **68+ 个工具**：31个命令行 SVN 工具 + 37个 TortoiseSVN GUI 工具
 - **完整的 SVN 支持**：覆盖日常开发所需的所有 Subversion 操作
 - **双重操作模式**：
   - 命令行模式 (`svn_*`)：静默执行，适合自动化脚本
@@ -86,14 +86,14 @@ npm install
 
 ## 工具分类
 
-### SVN 命令行工具 (30个)
+### SVN 命令行工具 (31个)
 
 用于静默执行，无需用户交互：
 
 | 类别         | 工具                                                                                                                                            |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | **基础操作** | `svn_checkout`, `svn_update`, `svn_commit`, `svn_add`, `svn_delete`, `svn_revert`, `svn_cleanup`                                                |
-| **信息查询** | `svn_status`, `svn_log`, `svn_info`, `svn_diff`, `svn_blame`                                                                                    |
+| **信息查询** | `svn_status`, `svn_log`, `svn_log_paths`, `svn_info`, `svn_diff`, `svn_blame`                                                                   |
 | **分支合并** | `svn_copy`, `svn_move`, `svn_merge`, `svn_switch`                                                                                               |
 | **锁定管理** | `svn_lock`, `svn_unlock`                                                                                                                        |
 | **属性管理** | `svn_propset`, `svn_propget`, `svn_proplist`, `svn_propdel`                                                                                     |
@@ -117,6 +117,20 @@ npm install
 > **注意**：GUI 工具需要 Windows 桌面环境，会弹出 TortoiseSVN 对话框。
 
 ## 开发
+
+### 日志完整性与状态
+
+`svn_log` 默认每页 30 条、整个 MCP result 对象最多 65536 UTF-8 字节（包括 `content`、格式化 JSON 和转义开销），不重复返回 raw XML。首请求将修订范围和 peg 固定为数值；后续只需传 `cursor: nextCursor`，并重复必要的认证参数。`hasMore` 表示还有历史记录，`rangeExhausted` 表示整个固定范围的历史已穷尽；不要用修订号差或 `success` 判断完整性。
+
+`verbose: true` 默认每条最多预览 100 个 changed paths；`entries[].pathsPage.nextCursor`（含合并历史 `children`）使用新增只读工具 `svn_log_paths` 续取。`pageComplete` 仅表示当前页的请求字段完整；任何先前页已产生路径续取时，`detailsDeferred` 会保守保持为 true，`complete` 不会虚报完成。整体完成需要最后历史页 `rangeExhausted: true`，并消费所有页的所有路径游标。摘要模式无路径续取，最后页 `complete: true` 即完成。
+
+可调参数：`limit` 1–1000、`maxBytes` 4096–1048576、`pathLimit` 1–1000。单消息或单路径无法放入预算时显式报 `SVN_LOG_ITEM_TOO_LARGE`，不截断字段；提高 `maxBytes` 后重试相同游标或相同数值范围。游标绑定查询，服务重启后失效；不能跨服务实例使用或更改范围、目标、verbose 等查询条件。`includeRaw` / `xml` 仍为显式 opt-in，raw 同样计入预算。
+
+`svn_status.entries[]` 增加 `treeConflicted`、`switched`、`wcLocked` 布尔值；即使 `status: "normal"`，也必须检查 `treeConflicted`。每个节点自己的 `revision` 与混合 BASE 保持不变。
+
+详细调用示例、验证命令和交付边界见 [P0 交付记录](docs/p0-query-delivery.md)。
+
+### 构建
 
 ```bash
 # 开发模式（自动重新编译）
@@ -143,7 +157,7 @@ npm run format
 ```
 src/
 ├── tools/
-│   ├── svn/               # 30个命令行 SVN 工具
+│   ├── svn/               # 31个命令行 SVN 工具
 │   │   ├── svn-add.ts
 │   │   ├── svn-commit.ts
 │   │   └── ...

@@ -44,6 +44,9 @@ export interface SVNStatusEntry {
   status: string;
   props: string;
   revision?: number;
+  treeConflicted?: boolean;
+  switched?: boolean;
+  wcLocked?: boolean;
   repositoryStatus?: string;
   repositoryProps?: string;
 }
@@ -173,6 +176,9 @@ export function parseStatusResultXml(xml: string): SVNStatusResult {
         status: text(workingCopyStatus['@_item']),
         props: text(workingCopyStatus['@_props']),
         revision: number(workingCopyStatus['@_revision']),
+        treeConflicted: workingCopyStatus['@_tree-conflicted'] === 'true',
+        switched: workingCopyStatus['@_switched'] === 'true',
+        wcLocked: workingCopyStatus['@_wc-locked'] === 'true',
         repositoryStatus: text(repositoryStatus['@_item']) || undefined,
         repositoryProps: text(repositoryStatus['@_props']) || undefined,
       });
